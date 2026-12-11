@@ -1,0 +1,26 @@
+services:
+  gespraechsprotokoll:
+    build: .
+    restart: unless-stopped
+    networks: [gs-internal]
+    environment:
+      DB_PATH: /app/data/gespraeche.db
+      WHISPER_MODEL: small
+      WHISPER_LANG: de
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
+    volumes:
+      - gs-data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 30s
+      timeout: 10s
+      start_period: 40s
+      retries: 5
+
+networks:
+  gs-internal: {}
+
+volumes:
+  gs-data: {}
