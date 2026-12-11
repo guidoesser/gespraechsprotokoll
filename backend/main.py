@@ -106,10 +106,11 @@ STATI = ("offen", "bearbeitung", "erledigt")
 
 
 def _aufgabe_zeile(r):
+    titel = r["gespraech_titel"] if ("gespraech_titel" in r.keys()) else ""
     return {"id": r["id"], "beschreibung": r["beschreibung"], "status": r["status"],
             "faellig_am": r["faellig_am"], "verantwortlich": r["verantwortlich"],
             "gespraech_id": r["gespraech_id"], "punkt_id": r["punkt_id"],
-            "gespraech_titel": r.get("gespraech_titel", "")}
+            "gespraech_titel": titel}
 
 
 def _punkt_zeile(r):
