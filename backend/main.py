@@ -66,6 +66,15 @@ def init_db():
 app = FastAPI(title="Gesprächsprotokoll")
 
 
+@app.middleware("http")
+async def no_cache(request, call_next):
+    response = await call_next(request)
+    if request.url.path in ("/",) or request.url.path.endswith((".html", ".js", ".css")):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    return response
+
+
 # ---------- Pydantic-Schablonen ----------
 class GespraechIn(BaseModel):
     titel: str
