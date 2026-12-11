@@ -31,4 +31,5 @@ button:hover{border-color:var(--ink)}
 .back{background:none}
 /* Modal */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:50}
+.modal[hidden]{display:none !important}
 .modal-box{background:#fff;border-radius:12px;padding:18px;width:min(480px,92vw)}
