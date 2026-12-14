@@ -8,9 +8,12 @@ services:
       WHISPER_MODEL: small
       WHISPER_LANG: de
       HF_HOME: /app/data/hf
-      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com/v1}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://openrouter.ai/api/v1}
       LLM_API_KEY: ${LLM_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
+      LLM_MODEL: ${LLM_MODEL:-anthropic/claude-sonnet-5.5}
+      STT_BASE_URL: ${STT_BASE_URL:-https://openrouter.ai/api/v1}
+      STT_API_KEY: ${STT_API_KEY:-}
+      STT_MODEL: ${STT_MODEL:-openai/gpt-transcribe}
     volumes:
       - gs-data:/app/data
     healthcheck:

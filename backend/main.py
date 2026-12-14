@@ -5,7 +5,7 @@ FastAPI + SQLite. Punkte mit Ergebnis + Themen-Verknüpfung, Aufgaben mit
 Status/Frist/Gesprächszuordnung, Dashboard, Audio-Transkription (faster-whisper)
 und optionale LLM-Strukturierung (OpenAI-kompatibel, via env) mit Heuristik-Fallback.
 """
-import os, re, sqlite3, json, tempfile, shutil, threading
+import os, re, sqlite3, json, tempfile, shutil, threading, logging
 from datetime import date, datetime
 from pathlib import Path
 
@@ -14,14 +14,27 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+logger = logging.getLogger("gespraechsprotokoll")
+
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(BASE, "gespraeche.db"))
 
-# ---------- LLM (optional, OpenAI-kompatibel) ----------
-LLM_BASE = os.environ.get("LLM_BASE_URL", "https://api.deepseek.com/v1")
+# ---------- LLM (OpenAI-kompatibel, Standard: OpenRouter) ----------
+LLM_BASE = os.environ.get("LLM_BASE_URL", "https://openrouter.ai/api/v1")
 LLM_KEY = os.environ.get("LLM_API_KEY", "")
-LLM_MODEL = os.environ.get("LLM_MODEL", "deepseek-chat")
+LLM_MODEL = os.environ.get("LLM_MODEL", "anthropic/claude-sonnet-5.5")
 _lm_lock = threading.Lock()
+
+# ---------- Speech-to-Text (OpenRouter; Fallback: lokales faster-whisper) ----------
+STT_BASE = os.environ.get("STT_BASE_URL", "https://openrouter.ai/api/v1")
+STT_KEY = os.environ.get("STT_API_KEY", "") or LLM_KEY
+STT_MODEL = os.environ.get("STT_MODEL", "openai/gpt-transcribe")
+STT_PROMPT = os.environ.get(
+    "STT_PROMPT",
+    "Deutsches Gesprächsprotokoll. Eigennamen, Orte, Firmen und Fachbegriffe korrekt schreiben; "
+    "gesprochene Zahlen und Datumsangaben als Ziffern.",
+)
+STT_MAX_BYTES = 25 * 1024 * 1024  # multipart-Limit von OpenRouter
 
 
 def get_db():
@@ -163,10 +176,13 @@ def get_gespraech(gid: int):
         aufgaben = [_aufgabe_zeile(r) for r in db.execute(
             "SELECT a.*, g.titel AS gespraech_titel FROM aufgaben a JOIN gespraeche g ON g.id=a.gespraech_id "
             "WHERE a.gespraech_id=? ORDER BY a.id", (gid,))]
-        # verknüpfungsheil: thema der verknüpften punkte
-        themen = {p["id"]: p["thema"] for p in punkte}
+        # verknüpfungsheil: thema + gespraech der verknüpften punkte
+        alle = db.execute("SELECT id, thema, gespraech_id FROM punkte").fetchall()
+        meta = {r["id"]: (r["thema"], r["gespraech_id"]) for r in alle}
         for p in punkte:
-            p["verknuepft_mit_thema"] = themen.get(p["verknuepft_mit"], "")
+            thema, gid2 = meta.get(p["verknuepft_mit"], ("", ""))
+            p["verknuepft_mit_thema"] = thema
+            p["verknuepft_mit_gespraech_id"] = gid2
         return {"gespraech": dict(g), "punkte": punkte, "aufgaben": aufgaben}
 
 
@@ -315,7 +331,7 @@ def uebersicht():
         return {"offene_aufgaben": offen, "zaehler": zaehler, "gespraeche": gespraeche}
 
 
-# ---------- Transkription (faster-whisper, optional) ----------
+# ---------- Transkription (OpenRouter STT, Fallback faster-whisper) ----------
 _whisper = None
 _whisper_model = os.environ.get("WHISPER_MODEL", "small")
 
@@ -328,22 +344,54 @@ def _load_whisper():
     return _whisper
 
 
-@app.post("/api/transkribieren")
-def transkribieren(aufnahme: UploadFile = File(...)):
+def _stt_openrouter(inhalt: bytes, filename: str, mimetype: str):
+    """OpenRouter /audio/transcriptions (OpenAI-kompatibel). None bei Fehler."""
+    if not STT_KEY or not STT_MODEL or len(inhalt) > STT_MAX_BYTES:
+        return None
     try:
-        model = _load_whisper()
+        import requests
+        r = requests.post(
+            STT_BASE.rstrip("/") + "/audio/transcriptions",
+            headers={"Authorization": f"Bearer {STT_KEY}"},
+            files={"file": (filename, inhalt, mimetype or "application/octet-stream")},
+            data={"model": STT_MODEL, "language": os.environ.get("WHISPER_LANG", "de"),
+                  "response_format": "json", "prompt": STT_PROMPT},
+            timeout=(10, 240),
+        )
+        if r.status_code >= 400:
+            logger.warning("OpenRouter STT %s: %s", r.status_code, r.text[:300])
+            return None
+        return str(r.json().get("text") or "").strip()
     except Exception as e:
-        raise HTTPException(503, f"Whisper nicht verfügbar: {e}")
-    tmp = tempfile.mktemp(suffix=os.path.splitext(aufnahme.filename)[1] or ".mp3")
+        logger.warning("OpenRouter STT fehlgeschlagen: %s", e)
+        return None
+
+
+def _stt_whisper(inhalt: bytes, filename: str):
+    model = _load_whisper()
+    tmp = tempfile.mktemp(suffix=os.path.splitext(filename)[1] or ".mp3")
     try:
         with open(tmp, "wb") as f:
-            shutil.copyfileobj(aufnahme.file, f)
+            f.write(inhalt)
         segments, _ = model.transcribe(tmp, language=os.environ.get("WHISPER_LANG", "de"), vad_filter=True)
-        text = " ".join(s.text for s in segments).strip()
-        return {"text": text}
+        return " ".join(s.text for s in segments).strip()
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+@app.post("/api/transkribieren")
+def transkribieren(aufnahme: UploadFile = File(...)):
+    inhalt = aufnahme.file.read()
+    filename = aufnahme.filename or "aufnahme.webm"
+    text = _stt_openrouter(inhalt, filename, aufnahme.content_type or "")
+    if text is not None:
+        return {"text": text, "engine": "openrouter", "model": STT_MODEL}
+    try:
+        text = _stt_whisper(inhalt, filename)
+    except Exception as e:
+        raise HTTPException(503, f"Transkription nicht verfügbar: {e}")
+    return {"text": text, "engine": "whisper", "model": _whisper_model}
 
 
 # ---------- Strukturierung (LLM, Fallback Heuristik) ----------
@@ -351,20 +399,42 @@ def _llm_struktur(text, gid):
     if not LLM_KEY:
         return None
     import urllib.request
+    today = date.today().isoformat()
+    with get_db() as db:
+        g = db.execute("SELECT titel, datum FROM gespraeche WHERE id=?", (gid,)).fetchone()
+        themen = [r["thema"] for r in db.execute(
+            "SELECT thema FROM punkte WHERE gespraech_id=? ORDER BY id LIMIT 30", (gid,))]
+    titel = g["titel"] if g else ""
+    datum = (g["datum"] if g and g["datum"] else today)
     sys_prompt = (
-        "Du bist ein Protokoll-Assistent. Erkenne in einem deutschen Gesprächstranskript "
-        "1) die Gesprächspunkte mit jeweils einem kurzen 'thema' und dem 'ergebnis', "
-        "2) verteilte Aufgaben ('beschreibung', optional 'verantwortlich', optional 'faellig_am' JJJJ-MM-TT). "
-        "Antworte NUR als JSON: {\"punkte\":[{\"thema\",\"ergebnis\"}],\"aufgaben\":[{\"beschreibung\",\"verantwortlich\",\"faellig_am\"}]} "
-        f"gespraech_id={gid}."
+        "Du bist ein erfahrener Protokollant für deutschsprachige Gespräche. "
+        "Erstelle aus dem Transkript ein knappes, sachliches Protokoll.\n"
+        f"Gespräch: „{titel}“ vom {datum}. Heutiges Datum: {today}.\n"
+        "Regeln:\n"
+        "1) Gesprächspunkte: fasse zusammenhängende Abschnitte zu einem Punkt zusammen. "
+        "'thema' ist ein kurzer prägnanter Titel (max. 80 Zeichen), 'ergebnis' fasst Beschluss/Ergebnis "
+        "in 1–3 vollständigen Sätzen zusammen.\n"
+        "2) Erfinde nichts und ergänze keine Fakten. Unklares vorsichtig formulieren.\n"
+        "3) Aufgaben nur übernehmen, wenn sie im Transkript vereinbart wurden. "
+        "'beschreibung' beginnt mit einem Verb; 'verantwortlich' = genannte Person(en) oder ''; "
+        "'faellig_am' = Datum als JJJJ-MM-TT (relative Angaben wie 'nächste Woche' vom heutigen Datum ableiten) oder ''; "
+        "'punkt' = 0-basierter Index des zugehörigen Gesprächspunkts oder null.\n"
+        "4) Antworte ausschließlich mit gültigem JSON, ohne Markdown, in genau dieser Struktur: "
+        '{"punkte":[{"thema":"…","ergebnis":"…"}],'
+        '"aufgaben":[{"beschreibung":"…","verantwortlich":"","faellig_am":"","punkt":null}]}'
     )
-    body = json.dumps({"model": LLM_MODEL,
-                       "messages": [{"role": "system", "content": sys_prompt},
-                                    {"role": "user", "content": text[:24000]}], "temperature": 0.2}).encode()
-    req = urllib.request.Request(LLM_BASE.rstrip("/") + "/chat/completions", data=body,
-                                 headers={"Content-Type": "application/json",
-                                          "Authorization": f"Bearer {LLM_KEY}"})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    if themen:
+        sys_prompt += "\nBereits vorhandene Themen in diesem Gespräch (nicht doppeln): " + "; ".join(themen[:20])
+    body = json.dumps({
+        "model": LLM_MODEL,
+        "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": text[:60000]}],
+        "temperature": 0.2,
+    }).encode()
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {LLM_KEY}"}
+    if "openrouter.ai" in LLM_BASE:
+        headers.update({"HTTP-Referer": "https://protokoll.guido-esser.de", "X-Title": "Gesprächsprotokoll"})
+    req = urllib.request.Request(LLM_BASE.rstrip("/") + "/chat/completions", data=body, headers=headers)
+    with urllib.request.urlopen(req, timeout=90) as r:
         data = json.loads(r.read().decode())
     content = data["choices"][0]["message"]["content"]
     m = re.search(r"\{.*\}", content, re.S)
@@ -393,23 +463,33 @@ def _heuristic_struktur(text, gid):
 def strukturieren(gid: int, p: StrukturInput):
     if not p.text.strip():
         raise HTTPException(400, "Text fehlt")
-    erg = _llm_struktur(p.text, gid)
-    if erg is None:
+    try:
+        erg = _llm_struktur(p.text, gid)
+    except Exception as e:
+        logger.warning("LLM-Strukturierung fehlgeschlagen: %s", e)
+        erg = None
+    if not erg:
         erg = _heuristic_struktur(p.text, gid)
     # persistieren
-    out = {"punkte": [], "aufgaben": []}
+    out = {"punkte": [], "aufgaben": [], "engine": "llm" if LLM_KEY else "heuristik"}
+    punkt_ids = []
     with get_db() as db:
         for pt in erg.get("punkte", []):
             if isinstance(pt, dict) and pt.get("thema"):
                 cur = db.execute("INSERT INTO punkte(gespraech_id,thema,ergebnis) VALUES(?,?,?)",
                                  (gid, str(pt["thema"])[:300], str(pt.get("ergebnis", ""))[:1000]))
+                punkt_ids.append(cur.lastrowid)
                 out["punkte"].append({"id": cur.lastrowid, "thema": pt["thema"]})
         for at in erg.get("aufgaben", []):
             if isinstance(at, dict) and at.get("beschreibung"):
-                cur = db.execute("INSERT INTO aufgaben(beschreibung,gespraech_id,status,faellig_am,verantwortlich) "
-                                 "VALUES(?,?,?,?,?)",
-                                 (str(at["beschreibung"])[:500], gid, "offen",
-                                  str(at.get("faellig_am") or ""), str(at.get("verantwortlich") or "")))
+                pid = None
+                idx = at.get("punkt")
+                if isinstance(idx, int) and 0 <= idx < len(punkt_ids):
+                    pid = punkt_ids[idx]
+                cur = db.execute("INSERT INTO aufgaben(beschreibung,gespraech_id,punkt_id,status,faellig_am,verantwortlich) "
+                                 "VALUES(?,?,?,?,?,?)",
+                                 (str(at["beschreibung"])[:500], gid, pid, "offen",
+                                  str(at.get("faellig_am") or "")[:10], str(at.get("verantwortlich") or "")[:120]))
                 out["aufgaben"].append({"id": cur.lastrowid, "beschreibung": at["beschreibung"]})
     return out
 

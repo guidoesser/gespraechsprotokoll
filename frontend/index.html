@@ -2,102 +2,230 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gesprächsprotokoll</title>
-<link rel="stylesheet" href="/styles.css?v=5">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f2ec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Protokoll</title>
+<link rel="stylesheet" href="/styles.css?v=6">
 </head>
 <body>
-<header class="top">
-  <div class="top-in">
-    <h1>📋 Gesprächsprotokoll</h1>
-    <nav class="tabs">
-      <button class="tab" data-view="dashboard">Startseite</button>
-      <button class="tab" data-view="aufgaben">Aufgaben</button>
-      <button class="tab" data-view="gespraeche">Gespräche</button>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h7M9 8h3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/><path d="M8.5 10.5h7M8.5 14h4.5"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l11-11-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/><path d="M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5M8 8.5L12 4.5l4 4"/><path d="M4 16v2.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V16"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></symbol>
+  </defs>
+</svg>
+
+<header class="app-header">
+  <div class="header-inner">
+    <button class="brand" type="button" data-view="dashboard" aria-label="Zur Übersicht">
+      <span class="brand-mark"><svg class="ic"><use href="#i-note"/></svg></span>
+      <span class="brand-text"><strong>Protokoll</strong><small>Gespräche &amp; Aufgaben</small></span>
+    </button>
+    <nav class="tabs" aria-label="Hauptnavigation">
+      <button class="tab" type="button" data-view="dashboard"><svg class="ic"><use href="#i-grid"/></svg><span>Übersicht</span></button>
+      <button class="tab" type="button" data-view="aufgaben"><svg class="ic"><use href="#i-check"/></svg><span>Aufgaben</span><span class="tab-badge" id="tab-badge" hidden></span></button>
+      <button class="tab" type="button" data-view="gespraeche"><svg class="ic"><use href="#i-chat"/></svg><span>Gespräche</span></button>
     </nav>
   </div>
 </header>
 
-<main>
-  <!-- Dashboard -->
+<main class="app-main">
+  <!-- Übersicht -->
   <section id="view-dashboard" class="view">
-    <h2>Offene Aufgaben</h2>
-    <div id="counts" class="counts"></div>
-    <div id="dash-aufgaben"></div>
-    <h2>Aktuelle Gespräche</h2>
-    <div id="dash-gespraeche"></div>
-  </section>
-
-  <!-- Aufgaben-Übersicht -->
-  <section id="view-aufgaben" class="view" hidden>
-    <div class="row">
-      <h2>Alle Aufgaben</h2>
-      <select id="f-status"><option value="">alle Status</option>
-        <option value="offen">offen</option><option value="bearbeitung">in Bearbeitung</option>
-        <option value="erledigt">erledigt</option></select>
+    <div class="page-head">
+      <div>
+        <p class="eyebrow">Übersicht</p>
+        <h2>Was steht an?</h2>
+      </div>
+      <button class="btn btn-primary" type="button" onclick="editGespraech(0)">
+        <svg class="ic"><use href="#i-plus"/></svg> Neues Gespräch
+      </button>
     </div>
-    <div id="aufgaben-liste"></div>
+    <div id="stats" class="stats"></div>
+    <div class="columns">
+      <section class="panel">
+        <div class="panel-head">
+          <h3>Offene Aufgaben</h3>
+          <span class="panel-sub" id="dash-aufgaben-count"></span>
+        </div>
+        <div id="dash-aufgaben" class="stack"></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head">
+          <h3>Letzte Gespräche</h3>
+        </div>
+        <div id="dash-gespraeche" class="stack"></div>
+      </section>
+    </div>
   </section>
 
-  <!-- Gesprächsliste + Ansicht -->
+  <!-- Aufgaben -->
+  <section id="view-aufgaben" class="view" hidden>
+    <div class="page-head">
+      <div>
+        <p class="eyebrow">Aufgaben</p>
+        <h2>Alle Aufgaben</h2>
+      </div>
+    </div>
+    <div id="status-filter" class="chips" role="tablist" aria-label="Status filtern"></div>
+    <div id="aufgaben-liste" class="stack"></div>
+  </section>
+
+  <!-- Gespräche -->
   <section id="view-gespraeche" class="view" hidden>
-    <div id="gespraech-liste"></div>
+    <div class="page-head">
+      <div>
+        <p class="eyebrow">Gespräche</p>
+        <h2>Alle Protokolle</h2>
+      </div>
+      <button class="btn btn-primary" type="button" onclick="editGespraech(0)">
+        <svg class="ic"><use href="#i-plus"/></svg> Neues Gespräch
+      </button>
+    </div>
+    <div class="search-wrap">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input id="g-search" type="search" placeholder="Gespräche durchsuchen …" autocomplete="off">
+    </div>
+    <div id="gespraech-liste" class="stack"></div>
   </section>
-  <section id="view-detail" class="view" hidden>
-    <button class="back" data-back>&larr; zurück</button>
-    <div id="gespraech-kopf"></div>
 
-    <div class="card">
-      <h3>🎙 Audio hinzufügen (aufnehmen, transkribieren &amp; strukturieren)</h3>
-      <div class="rec-row">
-        <button id="btn-rec" class="rec-btn" type="button">● Aufnahme starten</button>
-        <span id="rec-status" class="rec-status" aria-live="polite"></span>
+  <!-- Gesprächsdetail -->
+  <section id="view-detail" class="view" hidden>
+    <div class="detail-top">
+      <button class="btn btn-ghost back-btn" type="button" id="btn-back">
+        <svg class="ic"><use href="#i-back"/></svg> Zurück
+      </button>
+    </div>
+    <div id="gespraech-kopf" class="detail-head"></div>
+
+    <section class="panel record-panel">
+      <div class="panel-head">
+        <div>
+          <h3>Aufnehmen &amp; transkribieren</h3>
+          <p class="panel-sub">Gespräch aufnehmen oder Audiodatei wählen – das Transkript wird automatisch erstellt.</p>
+        </div>
+      </div>
+      <div class="recorder">
+        <button id="btn-rec" class="mic-btn" type="button" aria-label="Aufnahme starten">
+          <svg class="ic ic-mic"><use href="#i-mic"/></svg>
+          <svg class="ic ic-stop"><use href="#i-stop"/></svg>
+        </button>
+        <div class="rec-info">
+          <div class="rec-time" id="rec-time">0:00</div>
+          <div class="rec-status" id="rec-status" aria-live="polite">Tippen zum Aufnehmen</div>
+        </div>
+        <div class="rec-actions">
+          <label class="btn btn-ghost file-btn" for="audio">
+            <svg class="ic"><use href="#i-upload"/></svg> Audiodatei
+          </label>
+          <input type="file" id="audio" accept="audio/*" hidden>
+          <button class="btn btn-ghost" id="rec-discard" type="button" hidden>Verwerfen</button>
+        </div>
       </div>
       <audio id="rec-play" controls hidden></audio>
-      <div class="rec-or">… oder Audiodatei wählen:</div>
-      <input type="file" id="audio" accept="audio/*">
-      <button id="btn-trans">Transkribieren</button>
-      <textarea id="trans-text" rows="5" placeholder="… oder fertigen Transkripttext hier einfügen"></textarea>
-      <button id="btn-struktur">In Protokoll übertragen</button>
-      <div id="trans-status"></div>
-    </div>
+      <div class="transcript-box">
+        <label class="field-label" for="trans-text">Transkript</label>
+        <textarea id="trans-text" rows="6" placeholder="Hier erscheint das Transkript – oder Text direkt einfügen …"></textarea>
+        <div class="transcript-foot">
+          <span id="trans-status" class="status-text" aria-live="polite"></span>
+          <button id="btn-struktur" class="btn btn-primary" type="button">
+            <svg class="ic"><use href="#i-spark"/></svg> In Protokoll übertragen
+          </button>
+        </div>
+      </div>
+    </section>
 
-    <div class="card">
-      <h3>Neuer Gesprächspunkt</h3>
-      <input id="pt-thema" placeholder="Thema / Gesprächspunkt">
-      <textarea id="pt-ergebnis" rows="2" placeholder="Ergebnis"></textarea>
-      <div id="pt-link-hint" class="hint"></div>
-      <select id="pt-verkn" hidden></select>
-      <button id="btn-punkt">Punkt hinzufügen</button>
-    </div>
+    <div class="columns">
+      <section class="panel">
+        <div class="panel-head">
+          <h3>Punkte &amp; Ergebnisse</h3>
+          <span class="panel-sub" id="punkte-count"></span>
+        </div>
+        <div id="punkte-liste" class="stack"></div>
+        <form class="inline-create" id="form-punkt">
+          <label class="field-label" for="pt-thema">Neuer Gesprächspunkt</label>
+          <input id="pt-thema" placeholder="Thema …" autocomplete="off">
+          <textarea id="pt-ergebnis" rows="2" placeholder="Ergebnis / Beschluss (optional)"></textarea>
+          <button type="submit" class="btn btn-secondary">
+            <svg class="ic"><use href="#i-plus"/></svg> Punkt hinzufügen
+          </button>
+        </form>
+      </section>
 
-    <h3>Punkte &amp; Ergebnisse</h3>
-    <div id="punkte-liste"></div>
-
-    <h3>Aufgaben dieses Gesprächs</h3>
-    <div class="card">
-      <input id="at-beschr" placeholder="Aufgabe …">
-      <input id="at-verant" placeholder="Wer?">
-      <input id="at-frist" type="date">
-      <button id="btn-aufgabe">Aufgabe anlegen</button>
+      <section class="panel">
+        <div class="panel-head">
+          <h3>Aufgaben</h3>
+          <span class="panel-sub" id="aufgaben-count"></span>
+        </div>
+        <div id="gespraech-aufgaben" class="stack"></div>
+        <form class="inline-create" id="form-aufgabe">
+          <label class="field-label" for="at-beschr">Neue Aufgabe</label>
+          <input id="at-beschr" placeholder="Was ist zu tun?" autocomplete="off">
+          <div class="form-row">
+            <input id="at-verant" placeholder="Wer?">
+            <input id="at-frist" type="date" aria-label="Fällig am">
+          </div>
+          <button type="submit" class="btn btn-secondary">
+            <svg class="ic"><use href="#i-plus"/></svg> Aufgabe anlegen
+          </button>
+        </form>
+      </section>
     </div>
-    <div id="gespraech-aufgaben"></div>
   </section>
 </main>
 
+<!-- Modal: Gespräch -->
 <div id="modal-gespraech" class="modal" hidden>
-  <div class="modal-box">
-    <h3 id="ml-titel">Neues Gespräch</h3>
-    <input id="g-titel" placeholder="Titel / Betreff">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="ml-titel">
+    <div class="modal-head">
+      <h3 id="ml-titel">Neues Gespräch</h3>
+      <button class="icon-btn" type="button" data-close aria-label="Schließen"><svg class="ic"><use href="#i-x"/></svg></button>
+    </div>
+    <label class="field-label" for="g-titel">Titel</label>
+    <input id="g-titel" placeholder="z. B. Wochenteam" autocomplete="off">
+    <label class="field-label" for="g-datum">Datum</label>
     <input id="g-datum" type="date">
-    <textarea id="g-notizen" rows="2" placeholder="Notizen (optional)"></textarea>
-    <div class="row">
-      <button id="btn-gespr-save">Speichern</button>
-      <button data-close>Abbrechen</button>
+    <label class="field-label" for="g-notizen">Notizen</label>
+    <textarea id="g-notizen" rows="3" placeholder="Optional"></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" type="button" data-close>Abbrechen</button>
+      <button class="btn btn-primary" type="button" id="btn-gespr-save">Speichern</button>
     </div>
   </div>
 </div>
 
-<script src="/app.js?v=4"></script>
+<!-- Modal: Punkt verknüpfen -->
+<div id="modal-link" class="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="ml-link-titel">
+    <div class="modal-head">
+      <h3 id="ml-link-titel">Früheres Thema verknüpfen?</h3>
+      <button class="icon-btn" type="button" data-close aria-label="Schließen"><svg class="ic"><use href="#i-x"/></svg></button>
+    </div>
+    <p class="panel-sub">Dieses Thema wurde evtl. schon besprochen. Wähle den passenden früheren Punkt:</p>
+    <div id="link-list" class="stack"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" type="button" data-close>Nicht verknüpfen</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="/app.js?v=6"></script>
 </body>
 </html>
