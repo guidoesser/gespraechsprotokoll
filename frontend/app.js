@@ -14,7 +14,8 @@ async function jsonApi(path,method,data){const o={method,headers:{"Content-Type"
 
 // --- Tabs / Navigation ---
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchView(b.dataset.view)));
-function switchView(v){curView=v;
+function switchView(v){if(v!=="detail"&&typeof rec!=="undefined"&&rec.mr)cancelRecording();
+  curView=v;
   document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!==`view-${v}`);
   document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.view===v));
   if(v==="dashboard")loadDashboard();
@@ -86,6 +87,14 @@ async function delGespräch(id){if(confirm("Gespräch samt Punkten & Aufgaben l�
 
 // --- Gesprächsansicht ---
 async function openGespräch(gid){
+  if(typeof rec!=="undefined"&&rec.mr)cancelRecording();
+  if(typeof rec!=="undefined"&&curGid!==gid){
+    rec.blob=null; rec.file=null; rec.chunks=[];
+    const au=$("#rec-play"); if(au){au.pause();au.hidden=true;au.removeAttribute("src");}
+    if($("#trans-text"))$("#trans-text").value="";
+    if($("#trans-status"))$("#trans-status").textContent="";
+    if($("#audio"))$("#audio").value="";
+  }
   curGid=gid; switchView("detail");
   const d=await api(`/api/gespraeche/${gid}`);
   const g=d.gespraech;
@@ -137,14 +146,89 @@ $("#btn-aufgabe").addEventListener("click",async()=>{
   $("#at-beschr").value="";$("#at-verant").value="";$("#at-frist").value=""; openGespräch(curGid);
 });
 
+// --- Sprachaufnahme (MediaRecorder) ---
+const rec={mr:null,stream:null,chunks:[],blob:null,file:null,t0:0,timer:null,mime:"",ext:"webm"};
+function pickRecMime(){
+  if(!window.MediaRecorder)return "";
+  const cands=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/aac","audio/ogg;codecs=opus"];
+  return cands.find(t=>MediaRecorder.isTypeSupported(t))||"";
+}
+function recClock(ms){const s=Math.max(0,Math.floor(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;}
+function recUi(active){
+  const b=$("#btn-rec");
+  b.classList.toggle("recording",active);
+  b.textContent=active?"■ Aufnahme stoppen":"● Aufnahme starten";
+  const st=$("#rec-status");
+  st.classList.toggle("live",active);
+  if(active)st.textContent="● Aufnahme läuft … 0:00";
+}
+async function startRecording(){
+  if(rec.starting)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)
+    {$("#rec-status").textContent="Sprachaufnahme nicht verfügbar (HTTPS und aktueller Browser nötig).";return;}
+  const mime=pickRecMime();
+  if(!mime){$("#rec-status").textContent="Sprachaufnahme wird von diesem Browser nicht unterstützt.";return;}
+  rec.starting=true;
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    const mr=new MediaRecorder(stream,{mimeType:mime});
+    rec.mr=mr; rec.stream=stream; rec.chunks=[];
+    rec.mime=mr.mimeType||mime;
+    rec.ext=rec.mime.includes("mp4")?"m4a":rec.mime.includes("ogg")?"ogg":"webm";
+    mr.ondataavailable=e=>{if(e.data&&e.data.size)rec.chunks.push(e.data);};
+    mr.onstop=()=>{
+      clearInterval(rec.timer);
+      if(rec.stream){rec.stream.getTracks().forEach(t=>t.stop());rec.stream=null;}
+      rec.mr=null; recUi(false);
+      if(!rec.chunks.length){$("#rec-status").textContent="Aufnahme war leer.";return;}
+      rec.blob=new Blob(rec.chunks,{type:rec.mime});
+      rec.file=`aufnahme-${new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")}.${rec.ext}`;
+      const au=$("#rec-play"); au.src=URL.createObjectURL(rec.blob); au.hidden=false;
+      $("#rec-status").textContent=`Aufnahme bereit (${recClock(Date.now()-rec.t0)})`;
+      transcribe(rec.blob,rec.file);
+    };
+    mr.start(1000);
+    rec.t0=Date.now();
+    rec.timer=setInterval(()=>{if(rec.mr)$("#rec-status").textContent=`● Aufnahme läuft … ${recClock(Date.now()-rec.t0)}`;},500);
+    rec.starting=false;
+    recUi(true);
+  }catch(e){
+    rec.starting=false;
+    let msg="Mikrofonzugriff fehlgeschlagen: "+e.message;
+    if(e.name==="NotAllowedError")msg="Mikrofonzugriff verweigert — bitte in den Browser-Einstellungen für diese Seite erlauben.";
+    else if(e.name==="NotFoundError")msg="Kein Mikrofon gefunden.";
+    else if(e.name==="SecurityError"||location.protocol!=="https:"&&location.hostname!=="localhost")msg="Sprachaufnahme benötigt eine HTTPS-Verbindung.";
+    $("#rec-status").classList.remove("live");
+    $("#rec-status").textContent=msg;
+  }
+}
+function stopRecording(){if(rec.mr&&rec.mr.state!=="inactive"){try{rec.mr.stop();}catch(e){}}}
+function cancelRecording(){
+  clearInterval(rec.timer);
+  if(rec.mr){rec.mr.onstop=null;try{rec.mr.stop();}catch(e){}}
+  if(rec.stream){rec.stream.getTracks().forEach(t=>t.stop());rec.stream=null;}
+  rec.mr=null; rec.chunks=[]; recUi(false);
+  $("#rec-status").textContent="";
+}
+$("#btn-rec").addEventListener("click",()=>{if(rec.mr)stopRecording();else startRecording();});
+
 // --- Transkription & Strukturierung ---
-$("#btn-trans").addEventListener("click",async()=>{
-  const f=$("#audio").files[0]; if(!f)return alert("Bitte Audiodatei wählen");
+async function transcribe(blob,filename){
   $("#trans-status").textContent="Transkribiere … (kann dauern)";
-  const fd=new FormData(); fd.append("aufnahme",f);
-  try{const r=await fetch(`/api/transkribieren`,{method:"POST",body:fd});const j=await r.json();
-    $("#trans-text").value=j.text||""; $("#trans-status").textContent="Fertig.";}
-  catch(e){$("#trans-status").textContent="Fehler: "+e.message;}
+  const fd=new FormData(); fd.append("aufnahme",blob,filename||"aufnahme.webm");
+  try{
+    const r=await fetch("/api/transkribieren",{method:"POST",body:fd});
+    let j={}; try{j=await r.json();}catch(e){}
+    if(!r.ok)throw new Error(j.detail||("HTTP "+r.status));
+    $("#trans-text").value=j.text||"";
+    $("#trans-status").textContent=j.text?"Fertig — Transkript kann unten in das Protokoll übertragen werden.":"Keine Sprache erkannt.";
+  }catch(e){$("#trans-status").textContent="Fehler: "+e.message;}
+}
+$("#btn-trans").addEventListener("click",async()=>{
+  const f=$("#audio").files[0];
+  if(f){transcribe(f,f.name);return;}
+  if(rec.blob){transcribe(rec.blob,rec.file);return;}
+  alert("Bitte aufnehmen oder Audiodatei wählen");
 });
 $("#btn-struktur").addEventListener("click",async()=>{
   const t=$("#trans-text").value; if(!t.trim())return alert("Zuerst Text einfügen/transkribieren");

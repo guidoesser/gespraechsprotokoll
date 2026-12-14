@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gesprächsprotokoll</title>
-<link rel="stylesheet" href="/styles.css?v=4">
+<link rel="stylesheet" href="/styles.css?v=5">
 </head>
 <body>
 <header class="top">
@@ -48,7 +48,13 @@
     <div id="gespraech-kopf"></div>
 
     <div class="card">
-      <h3>🎙 Audio hinzufügen (transkribieren & strukturieren)</h3>
+      <h3>🎙 Audio hinzufügen (aufnehmen, transkribieren &amp; strukturieren)</h3>
+      <div class="rec-row">
+        <button id="btn-rec" class="rec-btn" type="button">● Aufnahme starten</button>
+        <span id="rec-status" class="rec-status" aria-live="polite"></span>
+      </div>
+      <audio id="rec-play" controls hidden></audio>
+      <div class="rec-or">… oder Audiodatei wählen:</div>
       <input type="file" id="audio" accept="audio/*">
       <button id="btn-trans">Transkribieren</button>
       <textarea id="trans-text" rows="5" placeholder="… oder fertigen Transkripttext hier einfügen"></textarea>
@@ -92,6 +98,6 @@
   </div>
 </div>
 
-<script src="/app.js?v=3"></script>
+<script src="/app.js?v=4"></script>
 </body>
 </html>

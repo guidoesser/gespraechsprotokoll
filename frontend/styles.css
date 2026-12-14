@@ -29,6 +29,14 @@ button:hover{border-color:var(--ink)}
 .hint{font-size:13px;color:#7a5b00;margin-top:4px}
 .card+.hint,.hint{margin:5px 0}
 .back{background:none}
+/* Sprachaufnahme */
+.rec-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.rec-btn{font-weight:600}
+.rec-btn.recording{background:var(--offen);border-color:var(--offen);color:#fff}
+.rec-status{font-size:14px;color:var(--muted)}
+.rec-status.live{color:var(--offen);font-weight:600}
+#rec-play{width:100%;margin:6px 0}
+.rec-or{font-size:13px;color:var(--muted);margin:10px 0 2px}
 /* Modal */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:50}
 .modal[hidden]{display:none !important}
